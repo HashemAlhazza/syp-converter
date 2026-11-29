@@ -17,17 +17,17 @@
 <style>
 :root{
   --bg:#f4f6f5; --card:#ffffff; --text:#14201d; --muted:#5f6f6a; --line:#e2e8e6;
-  --accent:#0f766e; --accent-soft:#e6f4f2; --on-accent:#ffffff; --warn:#b45309; --err:#b91c1c;
+  --accent:#0f766e; --accent-soft:#e6f4f2; --on-accent:#ffffff; --warn:#b45309; --err:#b91c1c; --up:#15803d;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0c1211; --card:#151d1b; --text:#e8efed; --muted:#93a39e; --line:#24302d;
-    --accent:#2dd4bf; --accent-soft:#12302c; --on-accent:#062420; --warn:#f59e0b; --err:#f87171;
+    --accent:#2dd4bf; --accent-soft:#12302c; --on-accent:#062420; --warn:#f59e0b; --err:#f87171; --up:#4ade80;
   }
 }
 :root[data-theme="dark"]{
     --bg:#0c1211; --card:#151d1b; --text:#e8efed; --muted:#93a39e; --line:#24302d;
-    --accent:#2dd4bf; --accent-soft:#12302c; --on-accent:#062420; --warn:#f59e0b; --err:#f87171;
+    --accent:#2dd4bf; --accent-soft:#12302c; --on-accent:#062420; --warn:#f59e0b; --err:#f87171; --up:#4ade80;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
@@ -52,9 +52,16 @@ label.input{cursor:text;-webkit-tap-highlight-color:transparent}
   font:inherit;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
 .flag{width:27px;height:18px;border-radius:3px;flex:none;box-shadow:0 0 0 1px var(--line)}
 .input.out{background:var(--accent-soft);border-color:transparent}
-.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
-.seg button{flex:1;background:transparent;color:var(--muted)}
-.seg button.on{background:var(--accent);color:var(--on-accent)}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;position:relative}
+.seg button{flex:1;background:transparent;color:var(--muted);position:relative;z-index:1;transition:color .25s}
+.seg button.on{color:var(--on-accent)}
+/* sliding pill behind the active button */
+.seg::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 6px);border-radius:999px;
+  background:var(--accent)}
+.seg.ready::before{transition:transform .3s cubic-bezier(.3,.7,.2,1)}
+.seg.off::before{transform:translateX(calc(100% + 4px))}
+[dir="rtl"] .seg::before{left:auto;right:4px}
+[dir="rtl"] .seg.off::before{transform:translateX(calc(-100% - 4px))}
 .using{font-size:13px;color:var(--muted);text-align:center;margin:12px 0 20px}
 .card{margin-top:24px}
 .row .val{font-size:18px;white-space:nowrap}
@@ -128,6 +135,33 @@ label.input,.input.out{-webkit-touch-callout:none}
 [dir="rtl"] .input input,[dir="rtl"] .input output{text-align:left}
 [dir="rtl"] .sum{text-align:left}
 .keys,.chart svg{direction:ltr}
+/* ---- Animations (all turned off when the device asks for reduced motion) ---- */
+.row .val.up{animation:flashUp 1.6s ease-out}
+.row .val.down{animation:flashDown 1.6s ease-out}
+@keyframes flashUp{0%,35%{color:var(--up)}100%{color:var(--text)}}
+@keyframes flashDown{0%,35%{color:var(--err)}100%{color:var(--text)}}
+#refresh.busy::before{content:"";display:inline-block;width:12px;height:12px;margin-inline-end:7px;vertical-align:-1px;
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.input.swap input,.input.swap output{animation:swapIn .35s ease-out}
+@keyframes swapIn{from{opacity:.15;transform:translateY(4px)}to{opacity:1;transform:none}}
+.input.copied{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.035)}100%{transform:scale(1)}}
+.chart.draw .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:drawLn .9s ease-out forwards}
+.chart.draw .ar{opacity:0;animation:fadeIn .5s ease-out .5s forwards}
+.chart.draw .pt{opacity:0;animation:fadeIn .3s ease-out .7s forwards}
+@keyframes drawLn{to{stroke-dashoffset:0}}
+@keyframes fadeIn{to{opacity:1}}
+.chart .pt.sel{transform-box:fill-box;transform-origin:center;animation:grow .3s cubic-bezier(.3,1.6,.5,1)}
+.chart.draw .pt.sel{animation:fadeIn .3s ease-out .7s forwards}
+@keyframes grow{from{transform:scale(.4)}to{transform:scale(1)}}
+.chart .tip{animation:fadeIn .25s ease-out both;opacity:0}
+.chart.draw .tip{animation-delay:.8s}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .chart .tip,.chart.draw .ar,.chart.draw .pt{opacity:1}
+  .chart.draw .ln{stroke-dasharray:none}
+}
 /* PC / tablet: two columns, converter left, graph + key right */
 @media (min-width: 900px){
   main{max-width:1080px;padding-left:32px;padding-right:32px}
@@ -394,16 +428,36 @@ body.is-offline .offline{display:block}
     var s = rates.street, o = rates.official, e = rates.egp, r = rate();
     $("mStreet").className = mode === "street" ? "on" : "";
     $("mOff").className = mode === "street" ? "" : "on";
+    document.querySelector(".seg").classList.toggle("off", mode !== "street");
+    var sg = document.querySelector(".seg"); if (!sg.classList.contains("ready")) requestAnimationFrame(function(){ sg.classList.add("ready"); });
     $("using").textContent = r ? t(mode === "street" ? "usingStreet" : "usingCentral", { r: iso(fmt(r)) }) : t("rateNA");
-    $("streetRate").textContent = s ? fmt(s.buy) : t("na");
-    $("offRate").textContent = o ? fmt(o.mid) : t("na");
-    $("egpRate").textContent = e ? fmt(e.rate) : t("na");
+    rollTo($("streetRate"), s ? s.buy : null);
+    rollTo($("offRate"), o ? o.mid : null);
+    rollTo($("egpRate"), e ? e.rate : null);
 
     var vals = boxVals();
     BOXES.forEach(function(id){
       if (id === src) return;
       $(id).value = vals[id] == null ? "" : fmt(vals[id], dec(id));
     });
+  }
+
+  // Rates count up/down to a new value and flash green (up) or red (down).
+  var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function rollTo(el, v){
+    if (v == null || !isFinite(v)){ el._v = null; el.textContent = t("na"); return; }
+    var from = el._v;
+    if (from === v && el._raf) return;  // already rolling to this value
+    el._v = v;
+    if (el._raf){ cancelAnimationFrame(el._raf); el._raf = null; }
+    if (from == null || from === v || calm){ el.textContent = fmt(v); return; }
+    el.classList.remove("up", "down"); void el.offsetWidth; el.classList.add(v > from ? "up" : "down");
+    var t0 = performance.now(), dur = 700;
+    (function step(now){
+      var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = fmt(k < 1 ? from + (v - from) * e : v);
+      if (k < 1) el._raf = requestAnimationFrame(step); else el._raf = null;
+    })(t0);
   }
 
   var metaState = {};
@@ -458,7 +512,7 @@ body.is-offline .offline{display:block}
   function load(force){
     force = force === true;
     if (loading) return; loading = true;
-    $("refresh").textContent = "…";
+    $("refresh").classList.add("busy");
     var now = new Date().toISOString();
 
     var backup = withTimeout(getJSON(ratesJsonUrl()), 8000).catch(function(){ return null; });
@@ -516,7 +570,7 @@ body.is-offline .offline{display:block}
       document.body.classList.toggle("is-offline", !navigator.onLine);
       render(); store(false, rates); showSptChange();
       lastChecked = Date.now(); showFoot();
-      loading = false; $("refresh").textContent = t("refresh");
+      loading = false; $("refresh").classList.remove("busy");
     });
     pOfficial.then(render); pStreet.then(render);
   }
@@ -558,6 +612,7 @@ body.is-offline .offline{display:block}
     box.addEventListener("pointermove", function(e){ if (down || e.pointerType === "mouse") pickAt(e.clientX); });
     ["pointerup", "pointercancel", "pointerleave"].forEach(function(ev){ box.addEventListener(ev, function(){ down = false; }); });
   })();
+  var drawAnim = true;  // draw the line in on first show and on month change, not on taps
   function drawChart(){
     var k = $("monthSel").value, y = +k.slice(0, 4), m = +k.slice(5) - 1;
     var days = new Date(y, m + 1, 0).getDate();
@@ -579,7 +634,7 @@ body.is-offline .offline{display:block}
     if (!step) step = Math.pow(10, Math.ceil(Math.log10(span / 4)));
     var lo = Math.floor((vmin - step * 0.3) / step) * step, hi = Math.ceil((vmax + step * 0.3) / step) * step;
     if (hi - lo < step * 2){ lo -= step; hi += step; }
-    var dec = step < 1 ? (String(step).split(".")[1] || "").length : 0;
+    var dec = (String(step).split(".")[1] || "").length;
     var X = function(d){ return L + (d - 1) / Math.max(1, days - 1) * (W - L - R); };
     var Y = function(v){ return T + (hi - v) / (hi - lo) * (H - T - B); };
     var base = H - B, g = "";
@@ -600,7 +655,7 @@ body.is-offline .offline{display:block}
     g += '<text class="unit" x="' + (L + (W - L - R) / 2) + '" y="' + (H - 4) + '" text-anchor="middle">' + t("xUnit", { m: new Date(y, m, 1).toLocaleDateString(loc(), { month: "long", year: "numeric" }) }) + "</text>";
     var line = pts.map(function(p, i){ return (i ? "L" : "M") + X(p.d).toFixed(1) + " " + Y(p.v).toFixed(1); }).join(" ");
     if (pts.length > 1) g += '<path class="ar" d="' + line + " L" + X(pts[pts.length - 1].d) + " " + base + " L" + X(pts[0].d) + " " + base + ' Z"/>' +
-                             '<path class="ln" d="' + line + '"/>';
+                             '<path class="ln" pathLength="1" d="' + line + '"/>';
     var sel = pts.filter(function(p){ return p.d === selDay; })[0] || pts[pts.length - 1];
     // guide line at the selected day
     g += '<line class="guide" x1="' + X(sel.d) + '" x2="' + X(sel.d) + '" y1="' + T + '" y2="' + base + '"/>';
@@ -612,6 +667,10 @@ body.is-offline .offline{display:block}
     if (ty < T + 2) ty = Y(sel.v) + 22;
     g += '<text class="tip" x="' + tx + '" y="' + ty + '" text-anchor="' + anc + '">' + fmt(sel.v) + "</text>";
     var pick = new Date(y, m, sel.d).toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    var card = box.parentNode;
+    if (drawAnim && !calm){ card.classList.remove("draw"); void card.offsetWidth; card.classList.add("draw"); }
+    else if (!drawAnim) card.classList.remove("draw");
+    drawAnim = false;
     box.innerHTML = '<div class="pick"><span>' + pick + '</span><b>' + fmt(sel.v) + '</b></div>' + '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + t("chartAria") + '">' + g + "</svg>";
     chartGeo = { pts: pts, X: X, W: W };
     var first = pts[0].v, last = pts[pts.length - 1].v, diff = last - first;
@@ -641,7 +700,7 @@ body.is-offline .offline{display:block}
     var s = rates.street, el = $("sptChange");
     el.textContent = s && s.chgMonth != null ? t("sptChange", { src: iso("sp-today"), w: iso((s.chgWeek >= 0 ? "+" : "") + fmt(s.chgWeek, 2) + "%"), m: iso((s.chgMonth >= 0 ? "+" : "") + fmt(s.chgMonth, 2) + "%") }) : t("tapDot");
   }
-  $("monthSel").addEventListener("change", function(){ selDay = null; drawChart(); });
+  $("monthSel").addEventListener("change", function(){ selDay = null; drawAnim = true; drawChart(); });
 
   // Show last saved rates instantly, then fetch fresh ones.
   applyStatic(); showFoot();
@@ -752,7 +811,14 @@ body.is-offline .offline{display:block}
     btn.addEventListener("mousedown", go);
   });
 
-  function setMode(m){ mode = m; try { localStorage.setItem("syp-mode", m); } catch(e){} render(); pinbar(); }
+  function setMode(m){
+    var changed = m !== mode;
+    mode = m; try { localStorage.setItem("syp-mode", m); } catch(e){} render(); pinbar();
+    if (changed) document.querySelectorAll(".input").forEach(function(b){
+      b.classList.remove("swap"); void b.offsetWidth; b.classList.add("swap");
+      setTimeout(function(){ b.classList.remove("swap"); }, 400);
+    });
+  }
 
   // ---- Mobile helpers ----
   // Light vibration (Android only; iPhone browsers don't allow web pages to vibrate).
