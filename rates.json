@@ -6,14 +6,14 @@
     "updated": "2026-11-06T23:55:00Z"
   },
   "official": {
-    "mid": 121.67,
+    "mid": 121.53,
     "source": "open.er-api.com",
-    "updated": "2026-12-21T00:02:31.000Z"
+    "updated": "2026-12-22T00:02:31.000Z"
   },
   "egp": {
-    "rate": 54.090705,
+    "rate": 53.931851,
     "source": "open.er-api.com",
-    "updated": "2026-12-21T00:02:31.000Z"
+    "updated": "2026-12-22T00:02:31.000Z"
   },
-  "checked": "2026-12-21T07:26:59.876Z"
+  "checked": "2026-12-22T07:39:31.229Z"
 }
